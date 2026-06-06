@@ -1,0 +1,138 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Pipeline Run ─────────────────────────────────────────────────────────────
+
+model PipelineRun {
+  id        String         @id @default(cuid())
+  domain    String
+  status    PipelineStatus @default(PENDING)
+  error     String?
+
+  companies  Company[]
+  auditLogs  AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([domain])
+  @@index([status])
+  @@map("pipeline_runs")
+}
+
+enum PipelineStatus {
+  PENDING
+  FINDING_COMPANIES
+  FINDING_CONTACTS
+  RESOLVING_EMAILS
+  GENERATING_EMAILS
+  AWAITING_REVIEW
+  SENDING
+  DONE
+  FAILED
+}
+
+// ─── Company ──────────────────────────────────────────────────────────────────
+
+model Company {
+  id              String  @id @default(cuid())
+  pipelineRunId   String
+  name            String
+  domain          String
+  similarityScore Float?
+  industry        String?
+  employeeCount   String?
+  location        String?
+  description     String? @db.Text
+  isSourceCompany Boolean @default(false)
+
+  pipelineRun PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  contacts    Contact[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([pipelineRunId, domain])
+  @@index([pipelineRunId])
+  @@map("companies")
+}
+
+// ─── Contact ──────────────────────────────────────────────────────────────────
+
+model Contact {
+  id          String  @id @default(cuid())
+  companyId   String
+  firstName   String
+  lastName    String
+  title       String
+  linkedinUrl String?
+  email       String?
+  emailStatus String? // VALID | INVALID | CATCH_ALL | UNKNOWN
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  draftEmail DraftEmail?
+
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, email])
+  @@unique([companyId, linkedinUrl])
+  @@index([companyId])
+  @@map("contacts")
+}
+
+// ─── Draft Email ──────────────────────────────────────────────────────────────
+
+model DraftEmail {
+  id             String      @id @default(cuid())
+  contactId      String      @unique
+  subject        String
+  body           String      @db.Text
+  status         EmailStatus @default(PENDING)
+  brevoMessageId String?
+  sentAt         DateTime?
+  error          String?     @db.Text
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@map("draft_emails")
+}
+
+enum EmailStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SENT
+  FAILED
+}
+
+// ─── Audit Log ────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id            String  @id @default(cuid())
+  pipelineRunId String
+  stage         String
+  action        String
+  requestData   Json?
+  responseData  Json?
+  error         String? @db.Text
+  durationMs    Int?
+
+  pipelineRun PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([pipelineRunId])
+  @@index([stage])
+  @@map("audit_logs")
+}

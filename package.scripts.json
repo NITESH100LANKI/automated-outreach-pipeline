@@ -1,0 +1,22 @@
+{
+  "name": "outreach-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently --names \"next,worker\" --prefix-colors \"blue,green\" \"next dev\" \"npx tsx --watch workers/index.ts\"",
+    "dev:web": "next dev",
+    "dev:worker": "npx tsx --watch workers/index.ts",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:migrate": "dotenv -e .env -- npx prisma migrate dev",
+    "db:push": "dotenv -e .env -- npx prisma db push",
+    "db:studio": "dotenv -e .env -- npx prisma studio",
+    "db:generate": "npx prisma generate",
+    "pipeline": "dotenv -e .env -- npx tsx scripts/run-pipeline.ts",
+    "demo": "dotenv -e .env -- npx tsx scripts/demo.ts",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "setup": "npm run docker:up && npm run db:push && npm run db:generate"
+  }
+}
